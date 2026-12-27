@@ -1,0 +1,20 @@
+def gcsMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+gradle.allprojects { proj ->
+    proj.buildscript.repositories.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def u = repo.url.toString()
+            if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+                repo.setUrl(gcsMirror)
+            }
+        }
+    }
+    proj.repositories.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def u = repo.url.toString()
+            if (u.contains('repo.maven.apache.org') || u.contains('repo1.maven.org')) {
+                repo.setUrl(gcsMirror)
+            }
+        }
+    }
+}

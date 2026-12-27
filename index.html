@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#090a0f" />
+    <meta
+      name="description"
+      content="3D third-person tactical Royal Mint heist action game built offline for Android WebGL2."
+    />
+    <title>Royal Mint Heist 3D</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101218'/%3E%3Cpath d='M32 8c11 0 18 8 18 22 0 15-8 26-18 26S14 45 14 30C14 16 21 8 32 8z' fill='%23ece3d2'/%3E%3Cpath d='M20 27h9l-2 4h-5zm24 0h-9l2 4h5zM21 22c4-3 8-2 10 0m12 0c-4-3-8-2-10 0' stroke='%2318181b' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3Cpath d='M19 39c6 1 9-4 13-1 4-3 7 2 13 1' stroke='%2318181b' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3Crect x='10' y='52' width='44' height='4' rx='2' fill='%23c81d25'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <canvas id="game-canvas" aria-label="Royal Mint Heist 3D Viewport"></canvas>
+
+    <!-- Instant Offline Boot Screen (renders before JS finishes) -->
+    <div id="boot-screen" role="status" aria-live="polite">
+      <div class="boot-backdrop"></div>
+      <div class="boot-card">
+        <div class="boot-brand">
+          <svg class="boot-mask-icon" viewBox="0 0 64 64" width="54" height="54" aria-hidden="true">
+            <path d="M32 6c12 0 19 9 19 24 0 16-8.5 27-19 27S13 46 13 30C13 15 20 6 32 6z" fill="#efe5d1" />
+            <path d="M21 21c4.5-3.2 8-2 10.2.5M43 21c-4.5-3.2-8-2-10.2.5" stroke="#1b1b20" stroke-width="2.6" fill="none" stroke-linecap="round" />
+            <ellipse cx="24" cy="28.5" rx="4.2" ry="2.2" fill="#18181d" />
+            <ellipse cx="40" cy="28.5" rx="4.2" ry="2.2" fill="#18181d" />
+            <path d="M32 28v9" stroke="#d5c6ad" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M18 39c5.8 1.5 9.5-3.4 14-1.2 4.5-2.2 8.2 2.7 14 1.2" stroke="#16161b" stroke-width="2.8" fill="none" stroke-linecap="round" />
+            <path d="M25.5 45.2c3.2 2.1 9.8 2.1 13 0" stroke="#9e1b24" stroke-width="2.3" fill="none" stroke-linecap="round" />
+          </svg>
+          <div>
+            <h1 class="boot-title">LA CASA DE MADRID</h1>
+            <p class="boot-subtitle">ROYAL MINT HEIST 3D · OFFLINE BUILD</p>
+          </div>
+        </div>
+
+        <div class="boot-progress-track">
+          <div id="boot-progress-fill" class="boot-progress-fill"></div>
+        </div>
+
+        <div class="boot-status-row">
+          <span id="boot-step-label">0/6 Initializing engine...</span>
+          <span id="boot-percent">0%</span>
+        </div>
+
+        <pre id="boot-log" class="boot-log">Boot watchdog armed (12s per step).</pre>
+
+        <div id="boot-recovery-actions" class="boot-recovery hidden">
+          <button id="btn-force-low" type="button" class="btn-primary">Retry in Low Preset</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Deploy / Title Overlay (live 3D Royal Mint camera runs behind) -->
+    <div id="title-screen" class="hidden" aria-label="Deploy Menu">
+      <div class="title-scrim"></div>
+      <div class="title-content">
+        <div class="title-eyebrow">OPERATION: MINT ZERO</div>
+        <h2 class="title-heading">ROYAL MINT HEIST</h2>
+        <p class="title-desc">
+          Hack the Security Room. Drill the Steel Vault. Bag the Gold. Drive Out Alive.
+        </p>
+        <div class="title-crew-strip">
+          <div class="crew-preview-chip"><strong>PROFESSOR</strong><span>Hacking · Pulse</span></div>
+          <div class="crew-preview-chip"><strong>PALERMO</strong><span>Shotgun · Breach</span></div>
+          <div class="crew-preview-chip"><strong>BERLIN</strong><span>Rifle · Armor Aura</span></div>
+        </div>
+        <div class="title-actions">
+          <button id="btn-deploy" type="button" class="btn-deploy">ENTER THE MINT</button>
+          <div class="preset-inline" role="group" aria-label="Graphics Preset">
+            <button type="button" data-title-preset="low">LOW</button>
+            <button type="button" data-title-preset="balanced" class="active">BALANCED</button>
+            <button type="button" data-title-preset="high">HIGH</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- Screen Damage / Pulse / Alarm Vignette -->
+      <div id="vignette-damage" class="screen-fx damage-fx"></div>
+      <div id="vignette-pulse" class="screen-fx pulse-fx"></div>
+      <div id="vignette-armor" class="screen-fx armor-fx"></div>
+
+      <!-- Top Bar -->
+      <div class="hud-top">
+        <!-- Left: Crew Switcher + Minimap -->
+        <div class="hud-top-left">
+          <div id="crew-switcher" class="crew-switcher" role="group" aria-label="Switch Crew Member">
+            <button type="button" class="crew-card active" data-crew="0" id="crew-btn-0">
+              <div class="crew-avatar" data-avatar="0"></div>
+              <div class="crew-meta">
+                <span class="crew-name">PROFESSOR</span>
+                <div class="hp-bar"><div class="hp-fill" id="crew-hp-0"></div></div>
+              </div>
+              <span class="crew-key">1</span>
+            </button>
+            <button type="button" class="crew-card" data-crew="1" id="crew-btn-1">
+              <div class="crew-avatar" data-avatar="1"></div>
+              <div class="crew-meta">
+                <span class="crew-name">PALERMO</span>
+                <div class="hp-bar"><div class="hp-fill" id="crew-hp-1"></div></div>
+              </div>
+              <span class="crew-key">2</span>
+            </button>
+            <button type="button" class="crew-card" data-crew="2" id="crew-btn-2">
+              <div class="crew-avatar" data-avatar="2"></div>
+              <div class="crew-meta">
+                <span class="crew-name">BERLIN</span>
+                <div class="hp-bar"><div class="hp-fill" id="crew-hp-2"></div></div>
+              </div>
+              <span class="crew-key">3</span>
+            </button>
+          </div>
+          <canvas id="minimap-canvas" width="124" height="124" aria-label="Tactical Minimap"></canvas>
+        </div>
+
+        <!-- Center: Objective & Drill / Haul Tracker -->
+        <div class="hud-top-center">
+          <div class="objective-box">
+            <div class="obj-header">
+              <span id="obj-stage-badge" class="stage-badge">STAGE 1/4</span>
+              <span id="obj-loot" class="loot-badge">$0</span>
+              <span id="obj-wave" class="wave-badge hidden">WAVE 1/2</span>
+            </div>
+            <div id="obj-text" class="obj-text">Reach the Security Control Room</div>
+            <div id="drill-bar-wrap" class="drill-bar-wrap hidden">
+              <div id="drill-bar-fill" class="drill-bar-fill"></div>
+              <span id="drill-bar-label">THERMAL DRILL 0%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: FPS / Res Scale + Controls -->
+        <div class="hud-top-right">
+          <div id="fps-chip" class="fps-chip">-- FPS</div>
+          <button id="btn-mute" type="button" class="icon-btn" aria-label="Toggle Sound" title="Toggle Sound">SFX</button>
+          <button id="btn-pause" type="button" class="icon-btn" aria-label="Pause Menu" title="Pause">II</button>
+        </div>
+      </div>
+
+      <!-- Crosshair -->
+      <div id="crosshair" class="crosshair" aria-hidden="true">
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <span class="ch-dot"></span>
+        <span id="hitmarker" class="hitmarker"></span>
+      </div>
+
+      <!-- World-Projected Waypoint Marker -->
+      <div id="waypoint-indicator" class="waypoint-indicator hidden" aria-hidden="true">
+        <span id="waypoint-label" class="waypoint-label">OBJ</span>
+        <span id="waypoint-dist" class="waypoint-dist">12m</span>
+        <span class="waypoint-arrow"></span>
+      </div>
+
+      <!-- Radio Subtitle Chatter -->
+      <div id="radio-banner" class="radio-banner hidden" role="status" aria-live="polite">
+        <span id="radio-speaker" class="radio-speaker">PROFESSOR</span>
+        <span id="radio-text" class="radio-text"></span>
+      </div>
+
+      <!-- Floating Left Virtual Thumbstick -->
+      <div id="left-touch-zone" class="touch-zone-left">
+        <div id="joystick-base" class="joystick-base hidden">
+          <div id="joystick-sprint-ring" class="joystick-sprint-ring"></div>
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <!-- Right Touch Camera Look Zone -->
+      <div id="right-touch-zone" class="touch-zone-right"></div>
+
+      <!-- Context Prompt Button -->
+      <button id="btn-context" type="button" class="btn-context hidden">
+        <span id="btn-context-label">INTERACT</span>
+        <div id="btn-context-progress" class="context-progress"></div>
+      </button>
+
+      <!-- Combat Touch Cluster (Right Thumb) -->
+      <div id="combat-controls" class="combat-controls">
+        <div class="weapon-readout">
+          <span id="weapon-name" class="weapon-name">SUPPRESSED PISTOL</span>
+          <span id="ammo-display" class="ammo-display">15 <small>/ 90</small></span>
+          <span id="stance-tag" class="stance-tag hidden">COVER</span>
+        </div>
+
+        <div class="thumb-cluster">
+          <button id="btn-skill" type="button" class="t-btn t-skill" aria-label="Special Ability">
+            <span id="skill-label">PULSE</span>
+            <span id="skill-cd" class="skill-cd hidden"></span>
+          </button>
+          <button id="btn-crouch" type="button" class="t-btn t-crouch" aria-label="Crouch or Cover">COVER</button>
+          <button id="btn-reload" type="button" class="t-btn t-reload" aria-label="Reload">RLD</button>
+          <button id="btn-ads" type="button" class="t-btn t-ads" aria-label="Aim Down Sights">ADS</button>
+          <button id="btn-fire" type="button" class="t-btn t-fire" aria-label="Fire Weapon">FIRE</button>
+        </div>
+      </div>
+
+      <!-- Driving Controls (Shown Inside Getaway Van) -->
+      <div id="drive-controls" class="drive-controls hidden">
+        <div class="drive-steer-group">
+          <button id="btn-steer-left" type="button" class="d-btn d-steer" aria-label="Steer Left">&lt;</button>
+          <button id="btn-steer-right" type="button" class="d-btn d-steer" aria-label="Steer Right">&gt;</button>
+        </div>
+        <div class="drive-speedometer">
+          <span id="van-speed">0</span>
+          <small>KM/H · VAN HP <b id="van-hp">100%</b></small>
+        </div>
+        <div class="drive-pedal-group">
+          <button id="btn-exit-van" type="button" class="d-btn d-exit" aria-label="Exit Van">EXIT</button>
+          <button id="btn-brake" type="button" class="d-btn d-brake" aria-label="Brake or Reverse">REV</button>
+          <button id="btn-gas" type="button" class="d-btn d-gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
+
+      <!-- Desktop Subtle Hint (only wide hover devices) -->
+      <div class="desktop-hint">WASD Move · Shift Sprint · Mouse Drag / Pointer Lock Look · Click Fire · R Reload · C Cover · Q Skill · E Action · 1-3 Switch</div>
+    </div>
+
+    <!-- Pause / Settings Modal -->
+    <div id="pause-menu" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pause and Settings">
+      <div class="modal-card">
+        <h3>HEIST PAUSED</h3>
+
+        <div class="setting-row">
+          <label for="opt-sens">Look Sensitivity <span id="opt-sens-val">1.0</span></label>
+          <input id="opt-sens" type="range" min="0.4" max="2.5" step="0.05" value="1.0" />
+        </div>
+
+        <div class="setting-row">
+          <span>Graphics Preset</span>
+          <div class="segmented" role="group" aria-label="Graphics Preset">
+            <button type="button" data-preset="low">Low</button>
+            <button type="button" data-preset="balanced" class="active">Balanced</button>
+            <button type="button" data-preset="high">High</button>
+          </div>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Soft Aim-Assist</span>
+          <button id="opt-aim-assist" type="button" class="toggle-btn on">ON</button>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Audio SFX</span>
+          <button id="opt-sfx" type="button" class="toggle-btn on">ON</button>
+        </div>
+
+        <div class="setting-row toggle-row">
+          <span>Debug Overlay</span>
+          <button id="opt-debug" type="button" class="toggle-btn">OFF</button>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-resume" type="button" class="btn-primary">RESUME</button>
+          <button id="btn-restart-pause" type="button" class="btn-secondary">RESTART HEIST</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mission Passed / Busted End Screen -->
+    <div id="end-screen" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card end-card">
+        <div id="end-eyebrow" class="end-eyebrow">OPERATION COMPLETE</div>
+        <h2 id="end-title" class="end-title">MISSION PASSED</h2>
+        <div class="end-stats">
+          <div class="stat-box"><span>LOOT HAULED</span><strong id="stat-loot">$0</strong></div>
+          <div class="stat-box"><span>TIME</span><strong id="stat-time">0:00</strong></div>
+          <div class="stat-box"><span>TAKEDOWNS</span><strong id="stat-kills">0</strong></div>
+          <div class="stat-box"><span>STAGE</span><strong id="stat-stage">4/4</strong></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-play-again" type="button" class="btn-primary">PLAY AGAIN</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global Error / Unhandled Rejection Debug Overlay -->
+    <div id="debug-overlay" class="debug-overlay hidden" aria-live="assertive">
+      <div class="debug-header">
+        <span>DIAGNOSTIC OVERLAY</span>
+        <div>
+          <button id="btn-debug-low" type="button">Force Low</button>
+          <button id="btn-debug-hide" type="button">Hide</button>
+        </div>
+      </div>
+      <div id="debug-perf" class="debug-perf"></div>
+      <pre id="debug-errors" class="debug-errors"></pre>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

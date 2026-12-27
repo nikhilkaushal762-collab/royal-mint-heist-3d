@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.apk
+*.aab
+android/royal-mint-release.keystore
+android/local.properties
+android/.gradle/
+android/app/build/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+.DS_Store
+tests/*.png
